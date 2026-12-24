@@ -17,7 +17,7 @@
 
 [![license](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](./LICENSE)
 [![version](https://img.shields.io/badge/version-0.1.0-orange.svg)](./package.json)
-[![tests](https://img.shields.io/badge/tests-28%2F28%20passing-brightgreen.svg)](./test)
+[![tests](https://img.shields.io/badge/tests-29%2F29%20passing-brightgreen.svg)](./test)
 [![typescript](https://img.shields.io/badge/TypeScript-strict-blue.svg)](./tsconfig.json)
 
 ---
@@ -80,9 +80,10 @@ and is not wired up yet: you call the engine.
 **1. Deploy services from a sheet:**
 
 ```ts
+import Docker from 'dockerode';
 import { SwarmEngine } from './src/index.js';
 
-const swarm = new SwarmEngine();
+const swarm = new SwarmEngine({ docker: new Docker() });   // the local daemon
 await swarm.deploy({ sheetPath: 'examples/deploy-stack.yml' });
 ```
 
@@ -121,7 +122,7 @@ These are what the design is for, not things anyone has run with this code.
 git clone https://github.com/SuperInstance/quilt-swarm
 cd quilt-swarm
 npm install
-npm test          # 28 tests, no Docker needed
+npm test          # 29 tests, no Docker needed
 npm run build
 node dist/cli.js --help
 

@@ -125,4 +125,11 @@ rows:
     const lines = await engine.logs('web', { tail: 10 });
     assert.ok(Array.isArray(lines));
   });
+
+  await it('sees unquoted !vault and !net cells in the example sheet', async () => {
+    const sheet = await engine.loadSheet('examples/deploy-stack.yml');
+    const kinds = sheet.cells.map((c) => c.kind);
+    assert.ok(kinds.includes('vault'));
+    assert.ok(kinds.includes('network'));
+  });
 });
