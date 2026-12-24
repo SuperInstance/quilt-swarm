@@ -17,7 +17,7 @@
 
 [![license](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](./LICENSE)
 [![version](https://img.shields.io/badge/version-0.1.0-orange.svg)](./package.json)
-[![tests](https://img.shields.io/badge/tests-28%2F28%20passing-brightgreen.svg)](./test)
+[![tests](https://img.shields.io/badge/tests-29%2F29%20passing-brightgreen.svg)](./test)
 [![typescript](https://img.shields.io/badge/TypeScript-strict-blue.svg)](./tsconfig.json)
 
 ---
@@ -72,57 +72,39 @@ The Swarm cluster runs the services. The Quilt sheet describes them. You don't w
 
 ## ✦ Concrete proof
 
-**1. Deploy a service from a sheet:**
+The sheet quilt-swarm reads today is a YAML list of `rows`
+([examples/deploy-stack.yml](examples/deploy-stack.yml)). The reactive link to a
+running Quilt engine, where changing a cell changes the cluster, is the design
+and is not wired up yet: you call the engine.
+
+**1. Deploy services from a sheet:**
 
 ```ts
-import { QuiltEngine } from '@quilt/core';
-import { SwarmEngine } from '@quilt/swarm';
+import Docker from 'dockerode';
+import { SwarmEngine } from './src/index.js';
 
-const swarm = new SwarmEngine({ address: 'http://swarm-manager:2377' });
-const quilt = new QuiltEngine('my-app');
-
-quilt.loadSheet({
-  name: 'web',
-  cells: [
-    { path: 'replicas', kind: 'value', value: 3 },
-    { path: 'image', kind: 'value', value: 'nginx:1.27' },
-    { path: 'web', kind: 'formula',
-      fn: (ctx) => ({ name: 'web', image: ctx.image, replicas: ctx.replicas }) },
-  ],
-});
-
-// Now deploy
-await swarm.apply(quilt.currentSheet());
-// 3 nginx containers across the cluster, encrypted overlay network
+const swarm = new SwarmEngine({ docker: new Docker() });   // the local daemon
+await swarm.deploy({ sheetPath: 'examples/deploy-stack.yml' });
 ```
 
-**2. Scale without downtime:**
+**2. Scale a service:**
 
 ```ts
-quilt.set('replicas', 10);
-// Swarm does a rolling update: 1 → 2 → 3 → ... → 10
-// No dropped requests, no manual YAML editing
+await swarm.scale({ service: 'frontend', replicas: 10 });
 ```
 
-**3. Rotate a secret in place:**
+**3. Secrets: a known limit.** `secrets.rotate()` tries to change a secret's data
+in place. Docker's API lets you
+[update only a secret's labels](https://docs.docker.com/reference/api/engine/version/v1.57/operations/SecretUpdate/),
+so expect a real daemon to refuse it; the tests use a mock. To rotate, make a new
+secret and point the service at it.
 
-```ts
-const newSecret = await swarm.secrets.rotate('db-password', 'new-value-123');
-// Secret ID is preserved — services keep their mount
-// Only the underlying data changes
-// No service restart required
-```
-
-**4. Encrypted overlay network:**
-
-```ts
-const net = await swarm.networks.ensure('quilt-overlay', { encrypted: true });
-// WireGuard tunnel between every node
-// Every service-to-service packet is encrypted
-// Zero configuration needed
-```
+**4. Overlay networks** are created encrypted by default (Docker uses IPsec for
+this).
 
 ## ✦ Real-world scenarios
+
+These are what the design is for, not things anyone has run with this code.
 
 **📊 A/B testing at scale** — A team runs 50 variants of their landing page. The variant count is a `value` cell. Quilt ensures exactly that many services are running. Switch the cell to 51? Five seconds later, the new variant is live. Switch to 0? All 50 are scaled down, costs drop, the test ends.
 
@@ -134,18 +116,19 @@ const net = await swarm.networks.ensure('quilt-overlay', { encrypted: true });
 
 ## ✦ Try it right now
 
+`@quilt/swarm` is not on npm. From a clone:
+
 ```bash
-# Install
-npm install @quilt/swarm
-
-# Initialize a Swarm (if you don't have one)
-docker swarm init
-
-# Run the dev example
 git clone https://github.com/SuperInstance/quilt-swarm
 cd quilt-swarm
 npm install
-npm run example
+npm test          # 29 tests, no Docker needed
+npm run build
+node dist/cli.js --help
+
+# Against a real cluster (changes your Docker daemon; not run in this check)
+docker swarm init
+node dist/cli.js deploy -f examples/deploy-stack.yml
 ```
 
 Or browse the [live Quilt + Swarm demo](https://superinstance.dev/nomad-demo.html) to see the concept in action.

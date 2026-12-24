@@ -48,6 +48,13 @@ export interface DeployResult {
   image: string;
 }
 
+
+// `!vault x` and `!net x` are written unquoted in sheets, where YAML reads them
+// as tags. Keep the prefix so parseCell() can see it.
+const SHEET_TAGS = ['!vault', '!net'].map((tag) => ({
+  tag,
+  resolve: (value: string) => `${tag} ${value}`,
+}));
 export class SwarmEngine {
   readonly adapter: SwarmAdapter;
   readonly services: ServiceManager;
@@ -100,7 +107,7 @@ export class SwarmEngine {
 
   /** Parse a YAML string into a QuiltSheet. */
   parseSheet(raw: string): QuiltSheet {
-    const doc = parseYaml(raw) as { name?: string; rows?: Array<Record<string, string>> } | null;
+    const doc = parseYaml(raw, { customTags: SHEET_TAGS }) as { name?: string; rows?: Array<Record<string, string>> } | null;
     if (!doc || typeof doc !== 'object') {
       throw new Error('Invalid Quilt sheet: top-level must be an object');
     }
